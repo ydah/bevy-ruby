@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | bevy</title>
+  <meta name="description" content="Define entities and systems, render 2D scenes and handle input through Ruby bindings for Bevy.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">bevy</a>
+    <a href="https://github.com/ydah/bevy-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#status">Status</a>
+<a href="#requirements">Requirements</a>
+<a href="#installing-native-library">Installing Native Library</a>
+<a href="#quick-start">Quick Start</a>
+<a href="#gamepad-rumble-example">Gamepad Rumble Example</a>
+<a href="#picking-event-example">Picking Event Example</a>
+<a href="#api-coverage-bevy-docs-parity">API Coverage (Bevy docs parity)</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/bevy-ruby#readme">bevy README on main</a>. Check the <a href="https://rubygems.org/gems/bevy">published version</a> for release availability.</p>
+<h2 id="status">Status</h2>
+<p>This project provides a practical, Bevy-compatible API surface in Ruby, with a mix of:</p>
+<ul>
+<li>native-backed features through Rust + Bevy integration</li>
+<li>Ruby convenience/DSL layers for ergonomic usage</li>
+</ul>
+<h3>Native-backed (current)</h3>
+<ul>
+<li>App/game loop integration (<code>App</code>, schedules, startup/update flow)</li>
+<li>ECS bridge (<code>World</code>, <code>Entity</code>, dynamic component/resource/event plumbing)</li>
+<li>Render bridge (window + camera + sync to Bevy scene)
+<ul>
+<li><code>Sprite</code></li>
+<li><code>Text2d</code></li>
+<li><code>Mesh</code> 2D primitives (rectangle/circle/regular polygon/line/ellipse)</li>
+</ul>
+</li>
+<li>Input bridge
+<ul>
+<li>keyboard and mouse state</li>
+<li>gamepad state</li>
+<li>gamepad rumble forwarding (<code>RumbleRequest</code>)</li>
+</ul>
+</li>
+<li>Picking event bridge (<code>bevy_picking</code>)
+<ul>
+<li><code>over</code>, <code>out</code>, <code>down</code>, <code>up</code>, <code>click</code></li>
+</ul>
+</li>
+</ul>
+<h3>Ruby layer (current)</h3>
+<ul>
+<li>DSL and registries
+<ul>
+<li><code>ComponentDSL</code></li>
+<li><code>ResourceDSL</code></li>
+<li><code>EventDSL</code></li>
+<li><code>EventRegistry</code>, readers/writers</li>
+</ul>
+</li>
+<li>Runtime helpers
+<ul>
+<li><code>SystemContext</code> query/spawn/resource/event APIs</li>
+<li>input helper methods for keyboard/mouse/gamepad</li>
+<li>picking helper methods (<code>picking_events</code>, <code>picked?</code>)</li>
+</ul>
+</li>
+<li>Value and utility types
+<ul>
+<li><code>Vec2</code>, <code>Vec3</code>, <code>Quat</code>, <code>Transform</code>, <code>Color</code></li>
+<li><code>KeyboardInput</code>, <code>MouseInput</code>, <code>GamepadInput</code>, <code>Gamepads</code>, <code>DeadZone</code></li>
+</ul>
+</li>
+</ul>
+<h3>Native build note</h3>
+<ul>
+<li>The Rust backend currently targets Bevy <code>0.15</code>.</li>
+<li>A number of high-level Ruby modules exist in <code>lib/bevy/*</code>, but not all are fully wired end-to-end in native Bevy systems yet (for example, parts of audio/scene/gltf/ui/shader/material-related areas).</li>
+</ul>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Ruby 3.2+</li>
+<li>Rust toolchain (<code>rustc</code>, <code>cargo</code>) for native extension build</li>
+</ul>
+<h2 id="installing-native-library">Installing Native Library</h2>
+<p>This gem does not require installing a separate external runtime shared library.</p>
+<p>The native extension is built from this repository's Rust crates.</p>
+<h3>macOS</h3>
+<pre><code class="language-bash">xcode-select --install
+bundle install
+bundle exec rake compile
+</code></pre>
+<h3>Linux</h3>
+<pre><code class="language-bash">bundle install
+bundle exec rake compile
+</code></pre>
+<h3>Windows</h3>
+<pre><code class="language-powershell">bundle install
+bundle exec rake compile
+</code></pre>
+<h2 id="quick-start">Quick Start</h2>
+<pre><code class="language-ruby">require 'bevy'
+
+class Velocity &lt; Bevy::ComponentDSL
+  attribute :x, Float, default: 120.0
+end
+
+app = Bevy::App.new(
+  render: true,
+  window: { title: 'Bevy Ruby', width: 800.0, height: 600.0 }
+)
+
+app.add_startup_system do |ctx|
+  ctx.spawn(
+    Velocity.new,
+    Bevy::Transform.from_xyz(0.0, 0.0, 0.0),
+    Bevy::Sprite.new(
+      color: Bevy::Color.from_hex('#4ECDC4'),
+      custom_size: Bevy::Vec2.new(80.0, 80.0)
+    )
+  )
+end
+
+app.add_update_system do |ctx|
+  ctx.query(Velocity, Bevy::Transform) do |entity, vel, transform|
+    next_x = transform.translation.x + vel.x * ctx.delta
+    vel.x *= -1.0 if next_x &gt; 360.0 || next_x &lt; -360.0
+
+    ctx.world.insert_component(
+      entity,
+      transform.with_translation(Bevy::Vec3.new(transform.translation.x + vel.x * ctx.delta, 0.0, 0.0))
+    )
+  end
+
+  ctx.app.stop if ctx.key_pressed?('ESCAPE')
+end
+
+app.run
+</code></pre>
+<h2 id="gamepad-rumble-example">Gamepad Rumble Example</h2>
+<pre><code class="language-ruby">require 'bevy'
+
+app = Bevy::App.new(render: true)
+
+app.add_update_system do |ctx|
+  next unless ctx.any_gamepad_connected?
+
+  if ctx.gamepad_just_pressed?(Bevy::GamepadButton::SOUTH)
+    ctx.gamepad&amp;.rumble(
+      Bevy::RumbleRequest.new(strong: 0.8, weak: 0.3, duration: 0.4)
+    )
+  end
+end
+
+app.run
+</code></pre>
+<h2 id="picking-event-example">Picking Event Example</h2>
+<pre><code class="language-ruby">require 'bevy'
+
+app = Bevy::App.new(render: true)
+
+app.add_update_system do |ctx|
+  ctx.picking_events(:click).each do |event|
+    puts &quot;clicked target=#{event.target_id} button=#{event.button}&quot;
+  end
+end
+
+app.run
+</code></pre>
+<h2 id="api-coverage-bevy-docs-parity">API Coverage (Bevy docs parity)</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Status</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ECS basics (<code>App</code>/<code>World</code>/entities/components/resources/events)</td>
+<td>Implemented</td>
+<td>Core loop and dynamic ECS bindings are available</td>
+</tr>
+<tr>
+<td>2D render sync (<code>Sprite</code>/<code>Text2d</code>/<code>Mesh</code> shapes)</td>
+<td>Implemented</td>
+<td>Ruby-side component data is synchronized to Bevy</td>
+</tr>
+<tr>
+<td>Keyboard and mouse input</td>
+<td>Implemented</td>
+<td>Render loop input state is exposed through <code>SystemContext</code></td>
+</tr>
+<tr>
+<td>Gamepad input + rumble</td>
+<td>Implemented</td>
+<td>State bridge plus <code>RumbleRequest</code> forwarding</td>
+</tr>
+<tr>
+<td>Picking events (<code>over</code>/<code>out</code>/<code>down</code>/<code>up</code>/<code>click</code>)</td>
+<td>Implemented</td>
+<td>Exposed as <code>Bevy::PickingEvent</code></td>
+</tr>
+<tr>
+<td>Camera transform controls (2D)</td>
+<td>Implemented</td>
+<td>Position/scale helpers are available</td>
+</tr>
+<tr>
+<td>3D/PBR-native workflows</td>
+<td>Partial</td>
+<td>Current bridge is primarily focused on 2D sync</td>
+</tr>
+<tr>
+<td>Asset/scene/gltf/audio/ui/full parity with upstream Bevy</td>
+<td>Partial</td>
+<td>Some APIs exist in Ruby, but native end-to-end wiring is incomplete in several domains</td>
+</tr>
+<tr>
+<td>Upstream Bevy version parity (<code>0.18+</code>/<code>main</code>)</td>
+<td>Not implemented</td>
+<td>Current backend target is Bevy <code>0.15</code></td>
+</tr>
+</tbody>
+</table>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/bevy">RubyGems</a>
+  <a href="https://github.com/ydah/bevy-ruby#readme">README</a>
+  <a href="https://github.com/ydah/bevy-ruby/issues">Issues</a>
+</footer>
+</body>
+</html>

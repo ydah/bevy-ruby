@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Build a Bevy app in Ruby | bevy</title>
+  <meta name="description" content="Define entities and systems, render 2D scenes and handle input through Ruby bindings for Bevy.">
+  <link rel="icon" href="./gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="./"><img src="./gem.svg" width="36" height="36" alt="">bevy</a>
+    <a href="./reference/">Reference Guide</a><a href="https://github.com/ydah/bevy-ruby">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <h1>Build a Bevy app in Ruby</h1>
+    <p>Define entities and systems, render 2D scenes and handle input through Ruby bindings for Bevy.</p>
+    <div class="actions">
+      <a class="primary" href="#start">Get started <span aria-hidden="true">→</span></a>
+      <a href="./reference/">Reference Guide</a>
+    </div>
+  </div>
+  <div class="start" id="start">
+    <section>
+      <h2>Quick start</h2>
+      <p>Install from RubyGems with Ruby ≥ 3.2.0.</p>
+      <pre><code>gem install bevy</code></pre>
+      <a href="https://github.com/ydah/bevy-ruby#requirements">Requirements on GitHub</a>
+      <a href="https://rubygems.org/gems/bevy">Releases on RubyGems</a>
+    </section>
+    <section class="example">
+      <h2>Example <small>Ruby</small></h2>
+      <pre tabindex="0"><code>require 'bevy'
+
+class Velocity &lt; Bevy::ComponentDSL
+  attribute :x, Float, default: 120.0
+end
+
+app = Bevy::App.new(
+  render: true,
+  window: { title: 'Bevy Ruby', width: 800.0, height: 600.0 }
+)
+
+app.add_startup_system do |ctx|
+  ctx.spawn(
+    Velocity.new,
+    Bevy::Transform.from_xyz(0.0, 0.0, 0.0),
+    Bevy::Sprite.new(
+      color: Bevy::Color.from_hex('#4ECDC4'),
+      custom_size: Bevy::Vec2.new(80.0, 80.0)
+    )
+  )
+end
+
+app.add_update_system do |ctx|
+  ctx.query(Velocity, Bevy::Transform) do |entity, vel, transform|
+    next_x = transform.translation.x + vel.x * ctx.delta
+    vel.x *= -1.0 if next_x &gt; 360.0 || next_x &lt; -360.0
+
+    ctx.world.insert_component(
+      entity,
+      transform.with_translation(Bevy::Vec3.new(transform.translation.x + vel.x * ctx.delta, 0.0, 0.0))
+    )
+  end
+
+  ctx.app.stop if ctx.key_pressed?('ESCAPE')
+end
+
+app.run</code></pre>
+      <a href="https://github.com/ydah/bevy-ruby#quick-start">View example on main <span aria-hidden="true">↗</span></a>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/bevy">RubyGems</a>
+  <a href="https://github.com/ydah/bevy-ruby#readme">README</a>
+  <a href="https://github.com/ydah/bevy-ruby/issues">Issues</a>
+</footer>
+</body>
+</html>
