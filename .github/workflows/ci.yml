@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         os:
-          - ubuntu-latest
+          # Ruby 3.2 headers on Ubuntu 26.04 omit stdbool.h for bindgen.
+          - ubuntu-24.04
           - macos-latest
         ruby:
           - '3.2'
